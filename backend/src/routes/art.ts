@@ -21,6 +21,15 @@ export async function artRoutes(app: FastifyInstance) {
     }
   );
 
+  // PATCH update artwork
+  app.patch<{ Params: { id: string }; Body: { date?: string; title?: string; description?: string; imageUrl?: string; category?: string } }>(
+    "/api/art/:id",
+    async (req) => {
+      db.update(artworks).set(req.body).where(eq(artworks.id, req.params.id)).run();
+      return { id: req.params.id, ...req.body };
+    }
+  );
+
   // DELETE artwork
   app.delete<{ Params: { id: string } }>("/api/art/:id", async (req) => {
     db.delete(artworks).where(eq(artworks.id, req.params.id)).run();

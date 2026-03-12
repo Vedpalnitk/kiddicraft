@@ -3,7 +3,21 @@
 // Web Audio API sound effects - Minecraft-style synthesized sounds
 const audioCtx = typeof window !== "undefined" ? new (window.AudioContext || (window as any).webkitAudioContext)() : null;
 
+let _muted = typeof window !== "undefined" ? localStorage.getItem("kiddicraft-muted") === "true" : false;
+
+export function isMuted() {
+  return _muted;
+}
+
+export function setMuted(muted: boolean) {
+  _muted = muted;
+  if (typeof window !== "undefined") {
+    localStorage.setItem("kiddicraft-muted", String(muted));
+  }
+}
+
 function ensureContext() {
+  if (_muted) return null;
   if (audioCtx && audioCtx.state === "suspended") {
     audioCtx.resume();
   }

@@ -1,17 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { X, Pickaxe, Sparkles } from "lucide-react";
+import { X, Pickaxe, Sparkles, Pencil } from "lucide-react";
 import { CartoonButton } from "./cartoon-card";
+import { AvatarPicker } from "./avatar-picker";
 import { useData } from "@/lib/data-context";
 import { Confetti } from "./floating-decorations";
+import type { Child } from "@/lib/types";
 
 interface AddChildFormProps {
   onClose: () => void;
+  editChild?: Child;
 }
 
-// Minecraft-style character avatars
-const avatarOptions = ["S", "A", "C", "Z", "E", "M", "J", "K"];
 const colorOptions = [
   { name: "Grass", value: "grass" },
   { name: "Diamond", value: "diamond" },
@@ -30,39 +31,50 @@ const colorBg: Record<string, string> = {
   dirt: "oklch(0.45 0.08 55)",
 };
 
-export function AddChildForm({ onClose }: AddChildFormProps) {
-  const { addChild } = useData();
-  const [name, setName] = useState("");
-  const [nickname, setNickname] = useState("");
-  const [birthDate, setBirthDate] = useState("");
-  const [avatar, setAvatar] = useState(avatarOptions[0]);
-  const [favoriteColor, setFavoriteColor] = useState("grass");
+export function AddChildForm({ onClose, editChild }: AddChildFormProps) {
+  const { addChild, updateChild } = useData();
+  const isEdit = !!editChild;
+  const [name, setName] = useState(editChild?.name || "");
+  const [nickname, setNickname] = useState(editChild?.nickname || "");
+  const [birthDate, setBirthDate] = useState(editChild?.birthDate || "");
+  const [avatar, setAvatar] = useState(editChild?.avatar || "steve");
+  const [favoriteColor, setFavoriteColor] = useState(editChild?.favoriteColor || "grass");
   const [showConfetti, setShowConfetti] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !birthDate) return;
 
-    addChild({
-      name,
-      nickname: nickname || undefined,
-      birthDate,
-      avatar,
-      favoriteColor,
-    });
-
-    setShowConfetti(true);
-    setTimeout(() => {
+    if (isEdit) {
+      updateChild(editChild.id, {
+        name,
+        nickname: nickname || undefined,
+        birthDate,
+        avatar,
+        favoriteColor,
+      });
       onClose();
-    }, 1500);
+    } else {
+      addChild({
+        name,
+        nickname: nickname || undefined,
+        birthDate,
+        avatar,
+        favoriteColor,
+      });
+      setShowConfetti(true);
+      setTimeout(() => {
+        onClose();
+      }, 1500);
+    }
   };
 
   return (
     <>
       <Confetti trigger={showConfetti} />
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[oklch(0.1_0_0)]/70 p-4">
-        <div 
-          className="w-full max-w-md animate-bounce-in border-4 border-[oklch(0.3_0.04_55)] bg-[oklch(0.45_0.08_55)] p-6"
+      <div className="fixed inset-0 z-50 flex items-start justify-center bg-[oklch(0.1_0_0)]/70 p-4 pb-24 overflow-y-auto">
+        <div
+          className="w-full max-w-md animate-bounce-in border-4 border-[oklch(0.3_0.04_55)] bg-[oklch(0.45_0.08_55)] p-6 my-4"
           style={{ 
             imageRendering: 'pixelated',
             boxShadow: 'inset -4px -4px 0 rgba(0,0,0,0.3), inset 4px 4px 0 rgba(255,255,255,0.15), 0 8px 0 oklch(0.3 0.04 55)'
@@ -72,7 +84,7 @@ export function AddChildForm({ onClose }: AddChildFormProps) {
             <div className="flex items-center gap-2">
               <Pickaxe className="h-6 w-6 text-[oklch(0.7_0.2_85)]" />
               <h2 className="text-2xl font-bold text-[oklch(0.98_0_0)] uppercase tracking-wide">
-                Add Miner
+                {isEdit ? "Edit Miner" : "Add Miner"}
               </h2>
             </div>
             <button
@@ -84,29 +96,8 @@ export function AddChildForm({ onClose }: AddChildFormProps) {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Avatar Selection - Like selecting a skin */}
-            <div>
-              <label className="mb-2 block text-lg font-bold text-[oklch(0.98_0_0)] uppercase">
-                Pick Avatar
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {avatarOptions.map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => setAvatar(opt)}
-                    className={`h-12 w-12 border-4 text-xl font-bold transition-all ${
-                      avatar === opt
-                        ? "border-[oklch(0.7_0.2_85)] bg-[oklch(0.55_0.18_140)] -translate-y-1 text-[oklch(0.98_0_0)]"
-                        : "border-[oklch(0.3_0.04_55)] bg-[oklch(0.4_0.06_55)] text-[oklch(0.8_0.02_90)] hover:bg-[oklch(0.45_0.07_55)]"
-                    }`}
-                    style={{ imageRendering: 'pixelated' }}
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* Avatar Selection */}
+            <AvatarPicker value={avatar} onChange={setAvatar} />
 
             {/* Name */}
             <div>
@@ -198,8 +189,8 @@ export function AddChildForm({ onClose }: AddChildFormProps) {
                 disabled={!name || !birthDate}
               >
                 <span className="flex items-center justify-center gap-2">
-                  <Sparkles className="h-4 w-4" />
-                  Create
+                  {isEdit ? <Pencil className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
+                  {isEdit ? "Save" : "Create"}
                 </span>
               </CartoonButton>
             </div>

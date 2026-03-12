@@ -21,6 +21,15 @@ export async function growthRoutes(app: FastifyInstance) {
     }
   );
 
+  // PATCH update growth record
+  app.patch<{ Params: { id: string }; Body: { date?: string; height?: number; weight?: number; notes?: string } }>(
+    "/api/growth/:id",
+    async (req) => {
+      db.update(growthRecords).set(req.body).where(eq(growthRecords.id, req.params.id)).run();
+      return { id: req.params.id, ...req.body };
+    }
+  );
+
   // DELETE growth record
   app.delete<{ Params: { id: string } }>("/api/growth/:id", async (req) => {
     db.delete(growthRecords).where(eq(growthRecords.id, req.params.id)).run();

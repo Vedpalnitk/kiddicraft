@@ -1,14 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { Plus, ChevronRight, Cake, TrendingUp, GraduationCap, Palette, Star } from "lucide-react";
+import { useState, useMemo } from "react";
+import { Plus, ChevronRight, ChevronDown, ChevronUp, Cake, TrendingUp, GraduationCap, Palette, Star } from "lucide-react";
 import { CartoonCard, CartoonButton } from "../cartoon-card";
 import { Mascot } from "../mascot";
 import { AddChildForm } from "../add-child-form";
+import { AvatarDisplay } from "../avatar-picker";
+import { RemindersSection } from "../reminders-section";
 
 import { useData } from "@/lib/data-context";
+import type { Child } from "@/lib/types";
 
 import { differenceInYears, differenceInMonths, format } from "date-fns";
+
+type EditingChild = Child | null;
 
 interface HomeTabProps {
   onNavigate: (tab: "growth" | "school" | "art" | "milestones") => void;
@@ -17,6 +22,8 @@ interface HomeTabProps {
 export function HomeTab({ onNavigate }: HomeTabProps) {
   const { data, selectedChildId, setSelectedChildId, getChildData } = useData();
   const [showAddChild, setShowAddChild] = useState(false);
+  const [editingChild, setEditingChild] = useState<EditingChild>(null);
+  const [showAllTimeline, setShowAllTimeline] = useState(false);
   const selectedChild = selectedChildId ? getChildData(selectedChildId) : null;
 
   const getAge = (birthDate: string) => {
@@ -28,36 +35,47 @@ export function HomeTab({ onNavigate }: HomeTabProps) {
     return `${years}y ${months}m`;
   };
 
+  // Unified timeline: merge all records, sorted newest-first, limit 12
+  const timeline = useMemo(() => {
+    if (!selectedChild) return [];
+    type TimelineItem = { id: string; type: "growth" | "school" | "art" | "milestones"; date: string; title: string; subtitle?: string };
+    const items: TimelineItem[] = [];
+
+    selectedChild.growthRecords.forEach((r) =>
+      items.push({ id: r.id, type: "growth", date: r.date, title: `${r.height}cm / ${r.weight}kg`, subtitle: r.notes })
+    );
+    selectedChild.schoolReports.forEach((r) =>
+      items.push({ id: r.id, type: "school", date: r.date, title: r.title, subtitle: r.grade ? `Grade: ${r.grade}` : r.subject })
+    );
+    selectedChild.artworks.forEach((a) =>
+      items.push({ id: a.id, type: "art", date: a.date, title: a.title, subtitle: a.category })
+    );
+    selectedChild.milestones.forEach((m) =>
+      items.push({ id: m.id, type: "milestones", date: m.date, title: m.title, subtitle: m.description })
+    );
+
+    return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 12);
+  }, [selectedChild]);
+
+  const timelineColors = {
+    growth: "diamond" as const,
+    school: "gold" as const,
+    art: "grass" as const,
+    milestones: "redstone" as const,
+  };
+  const timelineIcons = {
+    growth: TrendingUp,
+    school: GraduationCap,
+    art: Palette,
+    milestones: Star,
+  };
+
   const quickStats = selectedChild
     ? [
-        {
-          label: "Growth",
-          value: selectedChild.growthRecords.length,
-          Icon: TrendingUp,
-          color: "diamond" as const,
-          tab: "growth" as const,
-        },
-        {
-          label: "School",
-          value: selectedChild.schoolReports.length,
-          Icon: GraduationCap,
-          color: "gold" as const,
-          tab: "school" as const,
-        },
-        {
-          label: "Art",
-          value: selectedChild.artworks.length,
-          Icon: Palette,
-          color: "grass" as const,
-          tab: "art" as const,
-        },
-        {
-          label: "Stars",
-          value: selectedChild.milestones.length,
-          Icon: Star,
-          color: "redstone" as const,
-          tab: "milestones" as const,
-        },
+        { label: "Growth", value: selectedChild.growthRecords.length, Icon: TrendingUp, color: "diamond" as const, tab: "growth" as const },
+        { label: "School", value: selectedChild.schoolReports.length, Icon: GraduationCap, color: "gold" as const, tab: "school" as const },
+        { label: "Art", value: selectedChild.artworks.length, Icon: Palette, color: "grass" as const, tab: "art" as const },
+        { label: "Stars", value: selectedChild.milestones.length + selectedChild.journalEntries.length, Icon: Star, color: "redstone" as const, tab: "milestones" as const },
       ]
     : [];
 
@@ -93,9 +111,11 @@ export function HomeTab({ onNavigate }: HomeTabProps) {
         {data.children.map((child) => (
           <CartoonCard
             key={child.id}
-            color={selectedChildId === child.id ? "grass" : "dirt"}
+            color={selectedChildId === child.id ? (child.favoriteColor as any || "grass") : "dirt"}
             onClick={() => {
-              if (selectedChildId !== child.id) {
+              if (selectedChildId === child.id) {
+                setEditingChild(child);
+              } else {
                 setSelectedChildId(child.id);
               }
             }}
@@ -104,7 +124,7 @@ export function HomeTab({ onNavigate }: HomeTabProps) {
             }`}
           >
             <div className="flex items-center gap-2">
-              <span className="text-2xl leading-none">{child.avatar || "S"}</span>
+              <AvatarDisplay avatar={child.avatar} size={32} />
               <span className="text-sm font-bold uppercase truncate max-w-[80px]">
                 {child.nickname || child.name}
               </span>
@@ -123,25 +143,27 @@ export function HomeTab({ onNavigate }: HomeTabProps) {
         </CartoonButton>
       </div>
 
-      {/* Selected Child Card - Like a Minecraft sign */}
+      {/* Selected Child Card */}
       {selectedChild?.child && (
         <CartoonCard
           color="dirt"
           animated={false}
           className="relative overflow-hidden"
         >
-          <div className="absolute -right-4 -top-4 text-8xl opacity-20">
-            {selectedChild.child.avatar || "S"}
+          <div className="absolute -right-4 -top-4 opacity-20">
+            <AvatarDisplay avatar={selectedChild.child.avatar} size={96} />
           </div>
           <div className="relative">
-            <h2 className="text-3xl font-bold text-[oklch(0.98_0_0)] uppercase tracking-wide">
-              {selectedChild.child.name}
-            </h2>
-            {selectedChild.child.nickname && (
-              <p className="text-xl text-[oklch(0.8_0.02_90)]">
-                &quot;{selectedChild.child.nickname}&quot;
-              </p>
-            )}
+            <div>
+              <h2 className="text-3xl font-bold text-[oklch(0.98_0_0)] uppercase tracking-wide">
+                {selectedChild.child.name}
+              </h2>
+              {selectedChild.child.nickname && (
+                <p className="text-xl text-[oklch(0.8_0.02_90)]">
+                  &quot;{selectedChild.child.nickname}&quot;
+                </p>
+              )}
+            </div>
             <div className="mt-3 flex items-center gap-4 flex-wrap">
               <div className="flex items-center gap-2">
                 <Cake className="h-5 w-5 text-[oklch(0.7_0.2_85)]" />
@@ -159,8 +181,11 @@ export function HomeTab({ onNavigate }: HomeTabProps) {
         </CartoonCard>
       )}
 
-      {/* Quick Stats - Like inventory slots */}
-      <div className="grid grid-cols-2 gap-4">
+      {/* Reminders */}
+      {selectedChildId && <RemindersSection childId={selectedChildId} />}
+
+      {/* Quick Stats */}
+      <div className="grid grid-cols-2 gap-3">
         {quickStats.map((stat) => (
           <CartoonCard
             key={stat.label}
@@ -168,53 +193,71 @@ export function HomeTab({ onNavigate }: HomeTabProps) {
             onClick={() => onNavigate(stat.tab)}
             className="animate-bounce-in"
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <stat.Icon className="h-6 w-6 text-[oklch(0.9_0_0)]" />
-                <p className="mt-2 text-3xl font-bold text-[oklch(0.98_0_0)]">
-                  {stat.value}
-                </p>
-                <p className="text-base font-bold text-[oklch(0.8_0.02_90)] uppercase">{stat.label}</p>
-              </div>
-              <ChevronRight className="h-5 w-5 text-[oklch(0.8_0.02_90)]" />
+            <div className="flex flex-col items-center text-center">
+              <stat.Icon className="h-5 w-5 text-[oklch(0.9_0_0)]" />
+              <p className="mt-1 text-2xl font-bold text-[oklch(0.98_0_0)]">
+                {stat.value}
+              </p>
+              <p className="text-xs font-bold text-[oklch(0.8_0.02_90)] uppercase">{stat.label}</p>
             </div>
           </CartoonCard>
         ))}
       </div>
 
-      {/* Recent Activity */}
-      {selectedChild && selectedChild.milestones.length > 0 && (
+      {/* Timeline */}
+      {timeline.length > 0 && (
         <div>
           <h3 className="mb-3 text-xl font-bold text-[oklch(0.98_0_0)] uppercase tracking-wide">
-            Recent Achievements
+            Timeline
           </h3>
           <div className="space-y-3">
-            {selectedChild.milestones.slice(0, 3).map((milestone) => (
-              <CartoonCard
-                key={milestone.id}
-                color="gold"
-                className="animate-slide-up"
+            {(showAllTimeline ? timeline : timeline.slice(0, 5)).map((item) => {
+              const Icon = timelineIcons[item.type];
+              return (
+                <CartoonCard
+                  key={`${item.type}-${item.id}`}
+                  color={timelineColors[item.type]}
+                  onClick={() => onNavigate(item.type)}
+                  className="animate-slide-up"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center border-4 border-[oklch(0.3_0.04_55)] bg-[oklch(0.4_0.06_55)]"
+                      style={{ imageRendering: "pixelated" }}
+                    >
+                      <Icon className="h-5 w-5 text-[oklch(0.98_0_0)]" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-[oklch(0.98_0_0)] text-base uppercase truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-sm text-[oklch(0.8_0.02_90)]">
+                        {format(new Date(item.date), "MMM d, yyyy")}
+                        {item.subtitle ? ` — ${item.subtitle}` : ""}
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-[oklch(0.8_0.02_90)] flex-shrink-0" />
+                  </div>
+                </CartoonCard>
+              );
+            })}
+            {timeline.length > 5 && (
+              <CartoonButton
+                color="stone"
+                onClick={() => setShowAllTimeline(!showAllTimeline)}
+                className="w-full"
               >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center border-4 border-[oklch(0.5_0.15_85)] bg-[oklch(0.7_0.2_85)]">
-                    <Star className="h-5 w-5 text-[oklch(0.98_0_0)]" fill="currentColor" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-bold text-[oklch(0.98_0_0)] text-lg uppercase">
-                      {milestone.title}
-                    </p>
-                    <p className="text-base text-[oklch(0.8_0.02_90)]">
-                      {format(new Date(milestone.date), "MMM d, yyyy")}
-                    </p>
-                  </div>
-                </div>
-              </CartoonCard>
-            ))}
+                <span className="flex items-center justify-center gap-2">
+                  {showAllTimeline ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  {showAllTimeline ? "Show Less" : `Show More (${timeline.length - 5})`}
+                </span>
+              </CartoonButton>
+            )}
           </div>
         </div>
       )}
 
       {showAddChild && <AddChildForm onClose={() => setShowAddChild(false)} />}
+      {editingChild && <AddChildForm editChild={editingChild} onClose={() => setEditingChild(null)} />}
     </div>
   );
 }

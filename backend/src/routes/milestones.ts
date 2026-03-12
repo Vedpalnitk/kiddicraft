@@ -21,6 +21,15 @@ export async function milestoneRoutes(app: FastifyInstance) {
     }
   );
 
+  // PATCH update milestone
+  app.patch<{ Params: { id: string }; Body: { date?: string; title?: string; description?: string; category?: string; icon?: string } }>(
+    "/api/milestones/:id",
+    async (req) => {
+      db.update(milestones).set(req.body).where(eq(milestones.id, req.params.id)).run();
+      return { id: req.params.id, ...req.body };
+    }
+  );
+
   // DELETE milestone
   app.delete<{ Params: { id: string } }>("/api/milestones/:id", async (req) => {
     db.delete(milestones).where(eq(milestones.id, req.params.id)).run();

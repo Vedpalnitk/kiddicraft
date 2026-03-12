@@ -20,9 +20,13 @@ const tabs = [
 
 export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   return (
-    <nav 
-      className="fixed inset-x-0 bottom-0 z-50 border-t-4 border-[oklch(0.3_0.04_55)] bg-[oklch(0.45_0.08_55)] safe-area-inset-bottom"
-      style={{ imageRendering: 'pixelated' }}
+    <nav
+      className="fixed inset-x-0 bottom-0 z-50 border-t-4 safe-area-inset-bottom"
+      style={{
+        imageRendering: 'pixelated',
+        backgroundColor: "var(--biome-nav-bg, oklch(0.45 0.08 55))",
+        borderColor: "var(--biome-nav-border, oklch(0.3 0.04 55))",
+      }}
     >
       <div className="mx-auto flex max-w-lg items-center justify-around px-1 py-2">
         {tabs.map((tab) => {
@@ -32,7 +36,7 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
               className={cn(
-                "flex min-h-[60px] min-w-[60px] flex-col items-center justify-center px-2 py-2 transition-all duration-150",
+                "flex min-h-[56px] min-w-[50px] flex-col items-center justify-center px-1 py-2 transition-all duration-150",
                 isActive
                   ? `${tab.color} border-4 border-[oklch(0.3_0.04_55)] -translate-y-1`
                   : "text-[oklch(0.7_0.02_90)] hover:text-[oklch(0.95_0_0)]"
@@ -48,14 +52,14 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
                 )}
               >
                 <tab.Icon
-                  size={24}
+                  size={22}
                   className={cn(isActive ? "text-[oklch(0.98_0_0)]" : "")}
                   strokeWidth={isActive ? 2.5 : 2}
                 />
               </div>
               <span
                 className={cn(
-                  "mt-1 text-xs font-bold uppercase tracking-wide transition-all",
+                  "mt-0.5 text-[10px] font-bold uppercase tracking-wide transition-all",
                   isActive ? "text-[oklch(0.98_0_0)]" : "opacity-70"
                 )}
               >
